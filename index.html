@@ -123,6 +123,28 @@ tr.void td{opacity:.45;text-decoration:line-through}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal.on{display:flex}
 .modal .card{max-width:420px;width:100%}
+.mysec{display:grid;gap:4px;margin:-4px -4px 14px;padding:10px 12px;border-radius:8px;background:var(--accent-soft)}
+.mysec label{font-weight:700;font-size:14px} .mysec select{font-weight:600}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kpis div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.kpis span{display:block;font-size:12px;color:var(--muted)} .kpis b{font-size:22px;font-family:var(--f-num)} .kpis small{display:block;font-size:12px;color:var(--muted)}
+table.stk td.n small,table.daygrid td.n small{display:block;color:var(--muted);font-size:11px}
+table.stk td.wi{background:var(--warn-soft)} table.stk td.tot{font-weight:700}
+table.stk th .hint,table.daygrid th .hint{font-weight:400;font-size:11px}
+details.pd{border:1px solid var(--line);border-radius:8px;margin-top:8px}
+details.pd summary{padding:10px 12px;cursor:pointer;font-size:14px;list-style:none}
+details.pd summary::-webkit-details-marker{display:none}
+.pdh{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.sts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sts .st{background:var(--bg);border-radius:6px;padding:6px;text-align:center}
+.sts .st span{display:block;font-size:11px;color:var(--muted);line-height:1.2}
+.sts .st b{display:block;font-family:var(--f-num);font-size:20px}
+.sts .st small{display:block;font-size:10px;color:var(--muted)}
+.sts .st.w{background:var(--warn-soft)} .sts .st.w b{color:var(--warn)}
+.sts .st.t{background:var(--accent-soft)}
+details.pd[open] summary{border-bottom:1px solid var(--line)}
+.pd.day{border:1px solid var(--line);border-radius:8px;margin-top:8px;padding:10px 12px}
+details.pd .tblwrap{border:0;border-top:1px solid var(--line);border-radius:0}
 #alertBar{position:sticky;top:0;z-index:4;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--line)}
 #alertBar.bad{background:var(--bad);color:#fff} #alertBar.warn{background:var(--warn-soft);color:var(--warn)}
 #alertBar b{font-weight:700}
@@ -152,7 +174,7 @@ a{color:var(--accent)}
 <body>
 <header class="top">
   <div class="topin">
-    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v28.11</span></div>
+    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v30.11</span></div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">กำลังโหลดข้อมูลหลัก…</span></div>
   </div>
   <nav class="tabs" role="tablist">
@@ -169,6 +191,11 @@ a{color:var(--accent)}
 <section class="view on" id="v-rec">
  <div class="grid2">
   <form class="card" id="recForm" autocomplete="off">
+    <div class="mysec">
+      <label for="mySec">หน่วยงานของฉัน</label>
+      <select id="mySec"><option value="">ทุก Section</option><option value="PD1">PD1</option><option value="PD2">PD2</option><option value="SUP">Supplier</option><option value="FVI">FVI</option><option value="PACKING">Pack</option><option value="IQC">IQC</option><option value="OQC">OQC</option><option value="QC">QC</option><option value="QA">QA</option><option value="PC">PC</option></select>
+      <span class="hint">เลือกแล้ว หน้าบันทึกจะแสดงเฉพาะกระบวนการของ Section นี้ (เครื่องนี้จะจำไว้)</span>
+    </div>
     <h2>1. ข้อมูลป้ายงาน</h2>
     <div class="fld">
       <label for="f-lot">Lot No. (No. บนป้าย)</label>
@@ -362,7 +389,8 @@ a{color:var(--accent)}
 <section class="view" id="v-stk">
   <div class="card">
     <div class="toolbar">
-      <input id="stkFilter" placeholder="กรองตาม Lot / Model / กระบวนการ" aria-label="กรอง">
+      <select id="stkSec" aria-label="Section" style="max-width:160px"><option value="">ทุก Section</option><option value="PD1">PD1</option><option value="PD2">PD2</option><option value="SUP">Supplier</option><option value="FVI">FVI</option><option value="PACKING">Pack</option><option value="IQC">IQC</option><option value="OQC">OQC</option><option value="QC">QC</option><option value="QA">QA</option><option value="PC">PC</option></select>
+      <input id="stkFilter" placeholder="ค้นหา Lot / Model / กระบวนการ" aria-label="กรอง">
       <label class="hint" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="stkDone" style="width:auto;min-height:0"> แสดงงานที่ Pack เสร็จแล้ว</label>
       <button class="btn" id="stkRefresh" type="button">รีเฟรช</button>
     </div>
@@ -455,6 +483,11 @@ function mcFromWc(wc){ const i=wc.indexOf("-"); return i>0?wc.slice(i+1).trim():
 function routeOf(model){ return M.routing[String(model||"").trim().toUpperCase()]||null; }
 /* Lot ที่ไม่เป็นไปตาม Routing (ขึ้นต้น PDRE): พนักงานกำหนดกระบวนการเอง ทีละขั้น */
 const CUSTOM_LOT=/^PDRE/i;
+let mySec=ls.get("mySec")||"";
+const SEC_NAME={PD1:"PD1",PD2:"PD2",SUP:"Supplier",PITCHTECH:"Supplier",FVI:"FVI",PACKING:"Pack",IQC:"IQC",OQC:"OQC",QC:"QC",QA:"QA",PC:"PC",RW:"อื่นๆ"};
+function secLabel(s){ return SEC_NAME[s]||s||"-"; }
+function secMatchF(sec,f){ if(!f) return true; if(f==="SUP") return sec==="SUP"||sec==="PITCHTECH"; return sec===f; }
+function secMatch(sec){ return secMatchF(sec,mySec); }
 function isCustomLot(l){ return CUSTOM_LOT.test(String(l||"").trim()); }
 let localSteps={}, WC_SEC={};
 function customRoute(lot,doc){
@@ -596,10 +629,15 @@ function renderSteps(){
   const el=$("#steps");
   if(custom){ $("#customBox").hidden=false; $("#customLot").textContent=lotKey(lot); fillOpOptions(); } else $("#customBox").hidden=true;
   if(!model&&!custom){ el.innerHTML='<div class="empty">สแกน QR หรือใส่ Model (ข้อ 4) เพื่อแสดงกระบวนการ</div>'; sel=null; return; }
+  if(custom&&mySec&&!$("#c-sec").value){ $("#c-sec").value=mySec; fillWcOptions(); }
   if(custom&&!rt.length){ el.innerHTML='<div class="empty">Lot นี้ยังไม่มีกระบวนการ — เลือก Section และกระบวนการด้านบน แล้วกด "ใช้กระบวนการนี้"</div>'; sel=null; syncTare(); syncScrap(rt,custom); ptSwitch(); updatePreview(); checkDup(); return; }
   if(!rt){ el.innerHTML='<div class="msg warn">ไม่พบ Routing ของ Model นี้ในข้อมูลหลัก ตรวจสอบรหัส Model อีกครั้ง</div>'; sel=null; updatePreview(); return; }
-  if(sel && !rt.some(x=>x[0]===sel.op&&x[1]===sel.wc)) sel=null;
-  if(!sel && station){ const st=rt.find(x=>x[1]===station.wc); if(st) sel={op:st[0],wc:st[1],sec:st[2],pt:station.pt}; }
+  const rtShow=custom?rt:rt.filter(x=>secMatch(x[2]));
+  if(!custom&&mySec&&!rtShow.length){
+    el.innerHTML=`<div class="msg warn">Routing ของ Model ${esc(model)} ไม่มีกระบวนการของ <b>${esc(secLabel(mySec))}</b><br>ลำดับของ Model นี้: ${rt.map(x=>esc(x[1])+" ("+esc(secLabel(x[2]))+")").join(" → ")}</div>`;
+    sel=null; syncTare(); syncScrap(rt,custom); ptSwitch(); updatePreview(); checkDup(); return; }
+  if(sel && !rtShow.some(x=>x[0]===sel.op&&x[1]===sel.wc)) sel=null;
+  if(!sel && station){ const st=rtShow.find(x=>x[1]===station.wc); if(st) sel={op:st[0],wc:st[1],sec:st[2],pt:station.pt}; }
   suggestProd(rt);
   const k=curKey();
   const A=lotDoc?analyse(lotDoc):null;
@@ -609,9 +647,10 @@ function renderSteps(){
   let next=null;
   rt.forEach(s=>["B","A"].forEach(pt=>{ if(!next && ord({op:s[0],pt})>lastOrd && (custom||!(s[0]===rt[0][0]&&pt==="B"&&lastOrd<0))) next=s[0]+":"+pt; }));
   if(lastOrd<0) next=rt[0][0]+(custom?":B":":A");
-  if(!sel && next){ const [nop,npt]=next.split(":"); const st=rt.find(x=>x[0]===nop); if(st){ sel={op:st[0],wc:st[1],sec:st[2],pt:npt}; suggestProd(rt); } }
+  if(mySec&&!custom){ next=null; rtShow.forEach(s=>["B","A"].forEach(pt=>{ const k2=s[0]+":"+pt; if(!next&&!done.has(k2)&&!(s[0]===rt[0][0]&&pt==="B")) next=k2; })); if(!next){ const ls_=rtShow[rtShow.length-1]; next=ls_[0]+":A"; } }
+  if(!sel && next){ const [nop,npt]=next.split(":"); const st=rtShow.find(x=>x[0]===nop)||(mySec?null:rt.find(x=>x[0]===nop)); if(st){ sel={op:st[0],wc:st[1],sec:st[2],pt:npt}; suggestProd(rt); } }
   if(sel && mcFor!==sel.wc){ $("#f-mc").value=mcFromWc(sel.wc); mcFor=sel.wc; }
-  el.innerHTML=rt.map(s=>`<div class="step"><span class="op">${esc(s[0])}</span><span class="wc">${esc(s[1])}<span class="sec">${esc(s[2])}</span></span>
+  el.innerHTML=(mySec&&!custom?`<div class="hint" style="margin-bottom:4px">แสดงเฉพาะ ${esc(secLabel(mySec))}: ${rtShow.length} จาก ${rt.length} กระบวนการของ Model นี้</div>`:"")+rtShow.map(s=>`<div class="step"><span class="op">${esc(s[0])}</span><span class="wc">${esc(s[1])}<span class="sec">${esc(s[2])}</span></span>
     <div class="pts">${["B","A"].map(pt=>{const kk=s[0]+":"+pt; const isSel=sel&&sel.op===s[0]&&sel.pt===pt;
       return `<button type="button" class="pt ${done.has(kk)?"done":""} ${isSel?"sel":""} ${kk===next?"next":""}" data-op="${esc(s[0])}" data-pt="${pt}">${ptLabel(s[2],pt)}</button>`}).join("")}</div></div>`).join("")
     + `<div class="hint">ปุ่มขอบประจุดส้ม = จุดชั่งถัดไปที่ควรทำของ Box นี้ · ✓ = ชั่งแล้ว</div>`;
@@ -936,36 +975,51 @@ $("#kInput").addEventListener("keydown",e=>{ if(e.key==="Enter") $("#kSave").cli
 $("#f-lot").addEventListener("focus",e=>{ try{e.target.select()}catch(_){} });
 
 /* ---------- สรุป Stock คงค้างของแต่ละกระบวนการ ---------- */
-let stkRows=[], stkAt=0;
+let stkRows=[], stkAt=0, stkSecSet=false;
 async function loadStock(){
+  if(!stkSecSet){ $("#stkSec").value=mySec; stkSecSet=true; }
   $("#stkRefresh").disabled=true;
   try{ const d=await api("getStock"); stkRows=d.rows||[]; stkAt=d.asOf; renderStock(); }
   catch(e){ $("#stkOut").innerHTML='<div class="msg bad">อ่านข้อมูลไม่ได้: '+esc(errTxt(e))+'</div>'; }
   $("#stkRefresh").disabled=false;
 }
 function renderStock(){
-  const q=$("#stkFilter").value.trim().toUpperCase(), showDone=$("#stkDone").checked;
-  const rows=stkRows.filter(r=>(showDone||!r.done)&&(!q||r.lot.toUpperCase().includes(q)||r.model.toUpperCase().includes(q)||r.wc.toUpperCase().includes(q)));
-  if(!rows.length){ $("#stkOut").innerHTML='<div class="empty">ไม่มี Stock คงค้าง'+(q?" ที่ตรงกับเงื่อนไข":"")+'</div>'; return; }
-  const g=new Map();
-  rows.forEach(r=>{ const k=r.done?"__done":r.wc; const x=g.get(k)||{wc:r.done?"Pack เสร็จแล้ว":r.wc,op:r.done?99999:parseInt(r.op,10)||9999,rows:[],box:0,kg:0,pcs:0,est:false,lots:new Set()};
-    x.rows.push(r); x.box+=r.boxes.length; x.kg+=r.kg; x.pcs+=r.pcs; x.est=x.est||r.est; x.lots.add(r.lot); x.op=Math.min(x.op,r.done?99999:parseInt(r.op,10)||9999); g.set(k,x); });
-  const groups=[...g.values()].sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
-  const T={lots:new Set(rows.filter(r=>!r.done).map(r=>r.lot)).size,box:0,kg:0,pcs:0};
-  rows.filter(r=>!r.done).forEach(r=>{T.box+=r.boxes.length;T.kg+=r.kg;T.pcs+=r.pcs;});
-  let h=`<div class="lothead"><span class="lot">งานระหว่างผลิต (WIP)</span><span class="chip">${T.lots} Lot</span><span class="chip">${T.box} Box</span><span class="chip">${fmt(T.kg)} kg</span><span class="chip">≈${fmtI(T.pcs)} ชิ้น</span><span class="hint">ข้อมูล ณ ${nowTxt(stkAt)}</span></div>`;
-  h+=`<div class="tblwrap" style="margin-bottom:16px"><table><thead><tr><th>กระบวนการ</th><th class="n">Lot</th><th class="n">Box</th><th class="n">kg</th><th class="n">ชิ้น</th></tr></thead><tbody>`+
-     groups.map(x=>`<tr><td><a href="#stk-${esc(x.wc)}" data-jump="${esc(x.wc)}"><b>${esc(x.wc)}</b></a></td><td class="n num">${x.lots.size}</td><td class="n num">${x.box}</td><td class="n num">${fmt(x.kg)}</td><td class="n num">${x.est?"≈":""}${fmtI(x.pcs)}</td></tr>`).join("")+`</tbody></table></div>`;
-  groups.forEach(x=>{
-    h+=`<h3 id="stk-${esc(x.wc)}">${esc(x.wc)} <span class="hint">· ${x.lots.size} Lot · ${x.box} Box · ${fmt(x.kg)} kg · ${x.est?"≈":""}${fmtI(x.pcs)} ชิ้น</span></h3><div class="tblwrap" style="margin-bottom:14px"><table><thead><tr><th>Lot</th><th>Model</th><th>สถานะ</th><th>Box (วันผลิต)</th><th class="n">kg</th><th class="n">ชิ้น</th><th>อัปเดตล่าสุด</th></tr></thead><tbody>`+
-      x.rows.sort((a,b)=>a.last-b.last).map(r=>{ const ss=stockStatus(r.sec,r.pt,r.op,isCustomLot(r.lot)?null:routeOf(r.model),r.done);
-        return `<tr><td><button class="btn sm" type="button" data-open="${esc(r.lot)}">${esc(r.lot)}</button></td><td>${esc(r.model)}</td><td><span class="chip ${ss.c}">${esc(ss.t)}</span></td><td class="bx">${r.boxes.map(boxLbl).join(", ")}</td><td class="n num">${fmt(r.kg)}</td><td class="n num">${r.est?"≈":""}${fmtI(r.pcs)}</td><td>${nowTxt(r.last)}</td></tr>`;}).join("")+`</tbody></table></div>`;
+  const q=$("#stkFilter").value.trim().toUpperCase(), showDone=$("#stkDone").checked, secF=$("#stkSec").value;
+  const rows=stkRows.filter(r=>!q||r.lot.toUpperCase().includes(q)||r.model.toUpperCase().includes(q)||r.wc.toUpperCase().includes(q)||(r.next||"").toUpperCase().includes(q));
+  const P=new Map(), mk=()=>({b:0,p:0,est:false,list:[]});
+  const get=(wc,op,sec)=>{ let x=P.get(wc); if(!x){ x={wc,op:parseInt(op,10)||9999,sec,inc:mk(),doing:mk(),wait:mk()}; P.set(wc,x); } const o=parseInt(op,10); if(o&&o<x.op) x.op=o; if(!x.sec&&sec) x.sec=sec; return x; };
+  const add=(g,r)=>{ g.b+=r.boxes.length; g.p+=r.pcs; g.est=g.est||r.est; g.list.push(r); };
+  const done=[];
+  rows.forEach(r=>{
+    if(r.done){ done.push(r); return; }
+    const x=get(r.wc,r.op,r.sec);
+    if(r.pt==="B") add(x.doing,r); else { add(x.wait,r); if(r.next) add(get(r.next,r.nextOp,r.nextSec).inc,r); }
   });
+  const procs=[...P.values()].filter(x=>secMatchF(x.sec,secF)&&(x.inc.b||x.doing.b||x.wait.b)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
+  const cell=g=>g.b?`<b>${g.b}</b> Box<small>${g.est?"≈":""}${fmtI(g.p)} ชิ้น</small>`:'<span class="hint">–</span>';
+  let tb=0,tp=0; procs.forEach(x=>{ tb+=x.doing.b+x.wait.b; tp+=x.doing.p+x.wait.p; });
+  let h=`<div class="kpis"><div><span>งานค้างทั้งหมด${secF?" ("+esc(secLabel(secF))+")":""}</span><b>${tb} Box</b><small>≈${fmtI(tp)} ชิ้น</small></div><div><span>กระบวนการที่มีงาน</span><b>${procs.length}</b><small>ข้อมูล ณ ${nowTxt(stkAt)}</small></div></div>`;
+  if(!procs.length) h+='<div class="msg ok">ไม่มีงานค้าง'+(q||secF?" ตามเงื่อนไขที่เลือก":"")+'</div>';
+  else {
+    h+=`<p class="hint" style="margin:0 0 6px">แตะที่กระบวนการเพื่อดูว่าเป็น Lot ไหน Box ไหน · รวมค้าง = กำลังทำ + ทำเสร็จรอส่งต่อ</p>`;
+    procs.forEach(x=>{
+      const t={b:x.doing.b+x.wait.b,p:x.doing.p+x.wait.p,est:x.doing.est||x.wait.est};
+      const st=(lab,g,cls)=>`<div class="st ${g.b?cls:""}"><span>${lab}</span><b>${g.b||"–"}</b><small>${g.b?(g.est?"≈":"")+fmtI(g.p)+" ชิ้น":""}</small></div>`;
+      const line=(r,stt)=>`<tr><td><button class="btn sm" type="button" data-open="${esc(r.lot)}">${esc(r.lot)}</button></td><td>${stt}</td><td class="bx">${r.boxes.map(boxLbl).join(", ")}</td><td class="n num">${r.est?"≈":""}${fmtI(r.pcs)}</td><td>${nowTxt(r.last)}</td></tr>`;
+      const body=[...x.inc.list.map(r=>line(r,`<span class="chip warn">รอรับเข้า</span><br><span class="hint">จาก ${esc(r.wc)}</span>`)),
+                  ...x.doing.list.map(r=>line(r,`<span class="chip">${r.sec==="SUP"?"อยู่ที่ Supplier":"กำลังทำ"}</span>`)),
+                  ...x.wait.list.map(r=>line(r,`<span class="chip ok">ทำเสร็จ</span><br><span class="hint">รอส่ง ${esc(r.next||"ต่อ")}</span>`))].join("");
+      h+=`<details class="pd" id="stk-${esc(x.wc)}"><summary><div class="pdh"><b>${esc(x.wc)}</b><span class="hint">${esc(secLabel(x.sec))} · Box</span></div>
+        <div class="sts">${st("รอรับเข้า",x.inc,"w")}${st(x.sec==="SUP"?"อยู่ Supplier":"กำลังทำ",x.doing,"")}${st("ทำเสร็จ รอส่ง",x.wait,"")}${st("รวมค้าง",t,"t")}</div></summary>
+        <div class="tblwrap"><table><thead><tr><th>Lot</th><th>สถานะ</th><th>Box (วันผลิต)</th><th class="n">ชิ้น</th><th>อัปเดต</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+    });
+  }
+  if(showDone&&done.length){ h+=`<h3 style="margin-top:14px">Pack เสร็จแล้ว</h3><div class="tblwrap"><table><thead><tr><th>Lot</th><th>Model</th><th>Box</th><th class="n">ชิ้น</th><th>อัปเดต</th></tr></thead><tbody>`+done.map(r=>`<tr><td><button class="btn sm" type="button" data-open="${esc(r.lot)}">${esc(r.lot)}</button></td><td>${esc(r.model)}</td><td class="bx">${r.boxes.map(boxLbl).join(", ")}</td><td class="n num">${fmtI(r.pcs)}</td><td>${nowTxt(r.last)}</td></tr>`).join("")+`</tbody></table></div>`; }
   $("#stkOut").innerHTML=h;
 }
-$("#stkFilter").addEventListener("input",renderStock); $("#stkDone").addEventListener("change",renderStock);
+$("#stkFilter").addEventListener("input",renderStock); $("#stkDone").addEventListener("change",renderStock); $("#stkSec").addEventListener("change",renderStock);
 $("#stkRefresh").onclick=loadStock;
-document.addEventListener("click",e=>{ const j=e.target.closest("[data-jump]"); if(j){ e.preventDefault(); const t=document.getElementById("stk-"+j.dataset.jump); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); } });
+document.addEventListener("click",e=>{ const j=e.target.closest("[data-jump]"); if(j){ e.preventDefault(); const t=document.getElementById("stk-"+j.dataset.jump); if(t){ t.open=true; t.scrollIntoView({behavior:"smooth",block:"start"}); } } });
 
 /* ---------- สรุปประจำวัน + แจ้งเตือนงานที่ยังไม่กดรับเข้า ---------- */
 let dayData=null, todayData=null;
@@ -1004,32 +1058,30 @@ async function loadDay(){
 }
 function renderDay(){
   const d=dayData; if(!d){ return; }
-  const isToday=d.date===todayISO();
+  const isToday=d.date===todayISO(), secF=mySec;
   let h="";
-  // 1) งานที่รอกดรับเข้า (ณ ตอนนี้)
-  const groups=groupPending(d.pending);
-  h+=`<h3>งานที่ส่งออกแล้ว รอกระบวนการถัดไปกดรับเข้า <span class="hint">ณ ${nowTxt(d.asOf)}</span></h3>`;
+  // 1) สรุปเข้า-ออก ต่อกระบวนการ (ไว้ด้านบน)
+  const rows=d.procs.filter(x=>(x.inB||x.outB||x.balB||x.recvB)&&secMatchF(x.sec,secF)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
+  const T={inB:0,inP:0,outB:0,outP:0,balB:0,balP:0,recvB:0};
+  h+=`<h3>สรุปเข้า-ออก วันที่ ${dmy(d.date)}/${d.date.slice(0,4)}${secF?" · "+esc(secLabel(secF)):""}</h3>`;
+  if(!rows.length) h+='<div class="empty">ไม่มีข้อมูล</div>';
+  else {
+    const st=(lab,b,p,cls,dash)=>`<div class="st ${b?cls:""}"><span>${lab}</span><b>${dash?"—":(b||"–")}</b><small>${!dash&&b&&p!=null?fmtI(p)+" ชิ้น":""}</small></div>`;
+    rows.forEach(x=>{ const f=x.first; T.inB+=f?0:x.inB; T.inP+=f?0:x.inPcs; T.outB+=x.outB; T.outP+=x.outPcs; if(!f){T.balB+=x.balB;T.balP+=x.balPcs;} T.recvB+=x.recvB; });
+    h+=`<div class="pd day"><div class="pdh"><b>รวมทุกกระบวนการ</b><span class="hint">Box</span></div><div class="sts">${st("รับเข้า",T.inB,T.inP,"")}${st("ส่งออก",T.outB,T.outP,"")}${st("คงค้าง",T.balB,T.balP,"t")}${st("รอกดรับ",T.recvB,null,"w")}</div></div>`;
+    rows.forEach(x=>{ const f=x.first;
+      h+=`<div class="pd day"><div class="pdh"><b>${esc(x.wc)}</b><span class="hint">${esc(secLabel(x.sec))}${f?" · OP แรก":""}</span></div><div class="sts">${st("รับเข้า",x.inB,x.inPcs,"",f)}${st("ส่งออก",x.outB,x.outPcs,"")}${st("คงค้าง",x.balB,x.balPcs,"t",f)}${st("รอกดรับ",x.recvB,null,"w")}</div>${!f&&x.balB?`<div class="hint" style="margin-top:4px">คงค้าง: ทำอยู่ ${x.doingB} · ส่งออกแล้วรอกระบวนการถัดไปรับ ${x.waitB} Box</div>`:""}</div>`; });
+    h+=`<p class="hint">OP แรก (Press) ไม่มียอดตั้งต้น จึงแสดงเฉพาะส่งออก · รับเข้า/ส่งออก = ของวันที่เลือก · คงค้าง/รอกดรับ = ณ ตอนนี้</p>`;
+  }
+  // 2) รายการรอกดรับเข้า
+  const groups=groupPending(d.pending.filter(p=>secMatchF(p.toSec,secF)||(!p.to&&!secF)));
+  h+=`<h3 style="margin-top:18px">รายการรอกดรับเข้า <span class="hint">ณ ${nowTxt(d.asOf)}</span></h3>`;
   if(!groups.length) h+='<div class="msg ok">ไม่มีงานค้างรับเข้า</div>';
   groups.forEach(g=>{
     h+=`<div class="lothead" style="margin:10px 0 6px"><b>${esc(g.to)}</b><span class="chip">${g.items.length} Box</span><span class="chip">≈${fmtI(g.pcs)} ชิ้น</span>${g.over?`<span class="chip bad">เกินเวลา ${g.over} Box</span>`:""}</div>`+
-      `<div class="tblwrap" style="margin-bottom:10px"><table><thead><tr><th>Lot</th><th>Box (วันผลิต)</th><th>ส่งจาก</th><th>เวลาส่ง</th><th class="n">ชิ้น</th><th class="n">kg</th><th>สถานะ</th></tr></thead><tbody>`+
-      g.items.sort((a,b)=>a.ts-b.ts).map(p=>`<tr class="${isOver(p)?"over":""}"><td><button class="btn sm" type="button" data-open="${esc(p.lot)}">${esc(p.lot)}</button></td><td>${boxLbl(p)}</td><td>${esc(p.from)}${p.fromSec==="SUP"?' <span class="hint">(รับคืนแล้ว)</span>':""}</td><td>${nowTxt(p.ts)}</td><td class="n num">${fmtI(p.pcs)}</td><td class="n num">${fmt(p.kg)}</td><td>${isOver(p)?'<span class="chip bad">ยังไม่รับ เกิน '+esc(alertT())+'</span>':'<span class="chip warn">รอรับ</span>'}</td></tr>`).join("")+`</tbody></table></div>`;
+      `<div class="tblwrap" style="margin-bottom:10px"><table><thead><tr><th>Lot</th><th>Box (วันผลิต)</th><th>ส่งจาก</th><th>เวลาส่ง</th><th class="n">ชิ้น</th><th>สถานะ</th></tr></thead><tbody>`+
+      g.items.sort((a,b)=>a.ts-b.ts).map(p=>`<tr class="${isOver(p)?"over":""}"><td><button class="btn sm" type="button" data-open="${esc(p.lot)}">${esc(p.lot)}</button></td><td>${boxLbl(p)}</td><td>${esc(p.from)}</td><td>${nowTxt(p.ts)}</td><td class="n num">${fmtI(p.pcs)}</td><td>${isOver(p)?'<span class="chip bad">เกิน '+esc(alertT())+'</span>':'<span class="chip warn">รอรับ</span>'}</td></tr>`).join("")+`</tbody></table></div>`;
   });
-  // 2) สรุปต่อกระบวนการ
-  const rows=d.procs.filter(x=>x.inB||x.outB||x.balB||x.recvB).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
-  const T={inB:0,inP:0,outB:0,outP:0};
-  h+=`<h3 style="margin-top:18px">สรุปเข้า-ออก ของวันที่ ${dmy(d.date)}/${d.date.slice(0,4)} และคงค้าง${isToday?"":" (คงค้างเป็นยอด ณ ตอนนี้)"}</h3>`;
-  if(!rows.length){ h+='<div class="empty">ไม่มีข้อมูล</div>'; $("#dayOut").innerHTML=h; return; }
-  h+=`<div class="tblwrap"><table class="daygrid"><thead><tr><th>กระบวนการ</th><th class="n">รับเข้า<br>Box</th><th class="n">รับเข้า<br>ชิ้น</th><th class="n">ส่งออก<br>Box</th><th class="n">ส่งออก<br>ชิ้น</th><th class="n">คงค้าง<br>Box</th><th class="n">คงค้าง<br>ชิ้น</th><th class="n">รอกดรับ<br>Box</th></tr></thead><tbody>`+
-    rows.map(x=>{ T.inB+=x.inB; T.inP+=x.inPcs; T.outB+=x.outB; T.outP+=x.outPcs;
-      const f=x.first;
-      return `<tr><td><b>${esc(x.wc)}</b>${f?'<br><span class="hint">OP แรก (ไม่มียอดตั้งต้น)</span>':""}</td>
-      <td class="n num">${f?"—":x.inB}</td><td class="n num">${f?"—":fmtI(x.inPcs)}${!f&&x.inKg?`<small>${fmt(x.inKg)} kg</small>`:""}</td>
-      <td class="n num">${x.outB}</td><td class="n num">${fmtI(x.outPcs)}${x.outKg?`<small>${fmt(x.outKg)} kg</small>`:""}</td>
-      <td class="n num">${f?"—":x.balB}${!f&&x.balB?`<small>ทำอยู่ ${x.doingB} · รอส่ง ${x.waitB}</small>`:""}</td><td class="n num">${f?"—":fmtI(x.balPcs)}</td>
-      <td class="n num">${x.recvB?`<span class="chip warn">${x.recvB}</span>`:"0"}</td></tr>`; }).join("")+
-    `</tbody><tfoot><tr><td>รวม</td><td class="n num">${T.inB}</td><td class="n num">${fmtI(T.inP)}</td><td class="n num">${T.outB}</td><td class="n num">${fmtI(T.outP)}</td><td></td><td></td><td></td></tr></tfoot></table></div>
-    <p class="hint">คงค้าง = Box ที่ชั่งล่าสุดอยู่ที่กระบวนการนี้ (ทำอยู่ = รับเข้าแล้ว, รอส่ง = ส่งออกแล้วแต่กระบวนการถัดไปยังไม่กดรับ) · รอกดรับ = งานที่กระบวนการก่อนหน้าส่งมาแล้ว แต่กระบวนการนี้ยังไม่กดรับเข้า</p>`;
   $("#dayOut").innerHTML=h;
 }
 $("#dayRefresh").onclick=loadDay; $("#dayDate").addEventListener("change",loadDay);
@@ -1095,6 +1147,9 @@ $("#c-add").onclick=()=>{
   pickStep(op,"B");
   setTimeout(()=>$("#sec4").scrollIntoView({behavior:"smooth",block:"start"}),50);
 };
+
+$("#mySec").value=mySec;
+$("#mySec").addEventListener("change",()=>{ mySec=$("#mySec").value; ls.set("mySec",mySec); sel=null; station=null; ls.set("station","null"); mcFor=null; if(isCustomLot($("#f-lot").value)){ $("#c-sec").value=mySec; fillWcOptions(); } renderSteps(); if(dayData) renderDay(); });
 
 /* ---------- inputs ---------- */
 let lotTimer=null;
