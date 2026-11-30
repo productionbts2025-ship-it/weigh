@@ -47,6 +47,7 @@ header.top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom
 .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
 .dot.on{background:var(--ok)} .dot.off{background:var(--bad)}
 nav.tabs{display:flex;gap:4px;padding:0 12px;overflow-x:auto}
+@media (max-width:700px){nav.tabs{flex-wrap:wrap;overflow:visible;padding:0 6px 4px;gap:2px}nav.tabs button{padding:8px 10px;font-size:14px;border-bottom-width:2px}}
 nav.tabs button{appearance:none;border:0;background:none;color:var(--muted);font:600 15px var(--f-body);padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 main{max-width:1280px;margin:0 auto;padding:16px}
@@ -122,6 +123,11 @@ tr.void td{opacity:.45;text-decoration:line-through}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .modal.on{display:flex}
 .modal .card{max-width:420px;width:100%}
+#alertBar{position:sticky;top:0;z-index:4;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--line)}
+#alertBar.bad{background:var(--bad);color:#fff} #alertBar.warn{background:var(--warn-soft);color:var(--warn)}
+#alertBar b{font-weight:700}
+tr.over td{background:var(--bad-soft)}
+.daygrid td.n small{display:block;color:var(--muted);font-size:11px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg .pt{justify-content:center;min-height:46px;font-size:15px;font-weight:600;border-radius:8px}
 fieldset.box{border:1px solid var(--line);border-radius:8px;padding:8px 12px 2px;margin:0 0 10px;min-width:0}
 fieldset.box legend{font-size:13px;font-weight:600;color:var(--muted);padding:0 4px}
@@ -146,7 +152,7 @@ a{color:var(--accent)}
 <body>
 <header class="top">
   <div class="topin">
-    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน</div>
+    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v28.11</span></div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">กำลังโหลดข้อมูลหลัก…</span></div>
   </div>
   <nav class="tabs" role="tablist">
@@ -154,8 +160,10 @@ a{color:var(--accent)}
     <button role="tab" id="t-trk" aria-selected="false" data-v="trk">ติดตาม Lot</button>
     <button role="tab" id="t-all" aria-selected="false" data-v="all">Lot ล่าสุด</button>
     <button role="tab" id="t-stk" aria-selected="false" data-v="stk">สรุป Stock</button>
+    <button role="tab" id="t-day" aria-selected="false" data-v="day">สรุปประจำวัน</button>
   </nav>
 </header>
+<div id="alertBar" hidden></div>
 
 <main>
 <section class="view on" id="v-rec">
@@ -341,6 +349,16 @@ a{color:var(--accent)}
     <div id="allOut"><div class="empty">กำลังโหลด…</div></div>
   </div>
 </section>
+<section class="view" id="v-day">
+  <div class="card">
+    <div class="toolbar">
+      <input id="dayDate" type="date" aria-label="วันที่" style="max-width:200px">
+      <button class="btn pri" id="dayRefresh" type="button">รีเฟรช</button>
+      <span class="hint" id="dayTimes"></span>
+    </div>
+    <div id="dayOut"><div class="empty">กำลังโหลด…</div></div>
+  </div>
+</section>
 <section class="view" id="v-stk">
   <div class="card">
     <div class="toolbar">
@@ -419,6 +437,7 @@ const api=(fn,...a)=>{
   if(fn==="getRecentLots") return rpc(fn,{limit:a[0]||100});
   if(fn==="saveRecord") return rpc(fn,{data:a[0]});
   if(fn==="voidRecord") return rpc(fn,{id:a[0],reason:a[1]});
+  if(fn==="getDaily") return rpc(fn,{date:a[0]||""});
   return rpc(fn);
 };
 let memKey="";
@@ -707,6 +726,7 @@ async function saveRec(ev){
     $("#f-kg").value=""; $("#f-note").value=""; $("#f-avg").value=""; $("#f-skg").value=""; $("#f-scrap").value=""; avgAuto=true; avgNote(); $("#netHint").innerHTML=""; $("#preview").innerHTML="";
     if(!$("#f-box").readOnly){ $("#f-box").value=""; } qtyAuto=true; prodAuto=true; $("#prodHint").innerHTML=""; $("#dupMsg").innerHTML=""; $("#saveBtn").disabled=!canWrite;
     curLot=null; watchLot();
+    setTimeout(loadToday,800);
     setTimeout(()=>{ $("#sec4").scrollIntoView({behavior:"smooth",block:"start"}); if(!$("#f-box").readOnly) $("#f-box").focus({preventScroll:true}); },50);
   }catch(e){
     msg.innerHTML=`<div class="msg bad">บันทึกไม่สำเร็จ: ${esc(errTxt(e))} — ลองกดบันทึกอีกครั้ง</div>`;
@@ -947,12 +967,82 @@ $("#stkFilter").addEventListener("input",renderStock); $("#stkDone").addEventLis
 $("#stkRefresh").onclick=loadStock;
 document.addEventListener("click",e=>{ const j=e.target.closest("[data-jump]"); if(j){ e.preventDefault(); const t=document.getElementById("stk-"+j.dataset.jump); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); } });
 
+/* ---------- สรุปประจำวัน + แจ้งเตือนงานที่ยังไม่กดรับเข้า ---------- */
+let dayData=null, todayData=null;
+function hm(t){ const a=String(t||"").split(":").map(Number); return (a[0]||0)*60+(a[1]||0); }
+function checkT(){ return M.checkTime||"13:00"; } function alertT(){ return M.alertTime||"13:15"; }
+function cutoffTs(){ const d=new Date(), c=hm(checkT()); d.setHours(Math.floor(c/60),c%60,0,0); return d.getTime(); }
+function pastAlert(){ const n=new Date(); return n.getHours()*60+n.getMinutes()>=hm(alertT()); }
+// เกินเวลา = ส่งออกมาก่อนเวลาตรวจรับวันนี้ (13:00) และตอนนี้เลยเวลาแจ้งเตือน (13:15) แล้ว แต่ยังไม่มีใครกดรับเข้า
+function isOver(p){ return pastAlert() && p.ts<cutoffTs(); }
+const toName=p=>p.to||"กระบวนการถัดไป (Lot PDRE)";
+function groupPending(list){ const g=new Map(); list.forEach(p=>{ const k=toName(p); const x=g.get(k)||{to:k,items:[],over:0,pcs:0}; x.items.push(p); x.pcs+=p.pcs||0; if(isOver(p)) x.over++; g.set(k,x); }); return [...g.values()].sort((a,b)=>b.over-a.over||b.items.length-a.items.length); }
+async function loadToday(){
+  try{ todayData=await api("getDaily",todayISO()); renderAlert(); if($("#v-day").classList.contains("on")&&$("#dayDate").value===todayISO()){ dayData=todayData; renderDay(); } }catch(e){}
+}
+function renderAlert(){
+  const bar=$("#alertBar"); if(!todayData){ bar.hidden=true; return; }
+  const groups=groupPending(todayData.pending), over=groups.filter(g=>g.over);
+  const mine=station?groups.find(g=>g.to===station.wc):null;
+  if(over.length){
+    bar.className="bad"; bar.hidden=false;
+    bar.innerHTML=`⚠ เลย ${esc(alertT())} แล้ว ยังไม่กดรับเข้า: `+over.map(g=>`<b>${esc(g.to)}</b> ${g.over} Box`).join(" · ")+(mine&&mine.over?`<br>สถานีของคุณ (${esc(mine.to)}) มีงานรอรับ ${mine.over} Box`:"")+" — แตะเพื่อดู";
+  } else if(groups.length){
+    const n=groups.reduce((t,g)=>t+g.items.length,0);
+    bar.className="warn"; bar.hidden=false;
+    bar.innerHTML=`งานรอกดรับเข้า ${n} Box`+(mine?` (สถานีของคุณ ${esc(mine.to)} ${mine.items.length} Box)`:"")+` · ตรวจรับเวลา ${esc(checkT())} ภายใน ${esc(alertT())} — แตะเพื่อดู`;
+  } else bar.hidden=true;
+}
+$("#alertBar").addEventListener("click",()=>{ $("#dayDate").value=todayISO(); showView("day"); });
+async function loadDay(){
+  if(!$("#dayDate").value) $("#dayDate").value=todayISO();
+  $("#dayTimes").textContent=`ตรวจรับทุกวัน ${checkT()} · แจ้งเตือนเมื่อเลย ${alertT()}`;
+  $("#dayRefresh").disabled=true;
+  try{ dayData=await api("getDaily",$("#dayDate").value); if($("#dayDate").value===todayISO()){ todayData=dayData; renderAlert(); } renderDay(); }
+  catch(e){ $("#dayOut").innerHTML='<div class="msg bad">อ่านข้อมูลไม่ได้: '+esc(errTxt(e))+'</div>'; }
+  $("#dayRefresh").disabled=false;
+}
+function renderDay(){
+  const d=dayData; if(!d){ return; }
+  const isToday=d.date===todayISO();
+  let h="";
+  // 1) งานที่รอกดรับเข้า (ณ ตอนนี้)
+  const groups=groupPending(d.pending);
+  h+=`<h3>งานที่ส่งออกแล้ว รอกระบวนการถัดไปกดรับเข้า <span class="hint">ณ ${nowTxt(d.asOf)}</span></h3>`;
+  if(!groups.length) h+='<div class="msg ok">ไม่มีงานค้างรับเข้า</div>';
+  groups.forEach(g=>{
+    h+=`<div class="lothead" style="margin:10px 0 6px"><b>${esc(g.to)}</b><span class="chip">${g.items.length} Box</span><span class="chip">≈${fmtI(g.pcs)} ชิ้น</span>${g.over?`<span class="chip bad">เกินเวลา ${g.over} Box</span>`:""}</div>`+
+      `<div class="tblwrap" style="margin-bottom:10px"><table><thead><tr><th>Lot</th><th>Box (วันผลิต)</th><th>ส่งจาก</th><th>เวลาส่ง</th><th class="n">ชิ้น</th><th class="n">kg</th><th>สถานะ</th></tr></thead><tbody>`+
+      g.items.sort((a,b)=>a.ts-b.ts).map(p=>`<tr class="${isOver(p)?"over":""}"><td><button class="btn sm" type="button" data-open="${esc(p.lot)}">${esc(p.lot)}</button></td><td>${boxLbl(p)}</td><td>${esc(p.from)}${p.fromSec==="SUP"?' <span class="hint">(รับคืนแล้ว)</span>':""}</td><td>${nowTxt(p.ts)}</td><td class="n num">${fmtI(p.pcs)}</td><td class="n num">${fmt(p.kg)}</td><td>${isOver(p)?'<span class="chip bad">ยังไม่รับ เกิน '+esc(alertT())+'</span>':'<span class="chip warn">รอรับ</span>'}</td></tr>`).join("")+`</tbody></table></div>`;
+  });
+  // 2) สรุปต่อกระบวนการ
+  const rows=d.procs.filter(x=>x.inB||x.outB||x.balB||x.recvB).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
+  const T={inB:0,inP:0,outB:0,outP:0};
+  h+=`<h3 style="margin-top:18px">สรุปเข้า-ออก ของวันที่ ${dmy(d.date)}/${d.date.slice(0,4)} และคงค้าง${isToday?"":" (คงค้างเป็นยอด ณ ตอนนี้)"}</h3>`;
+  if(!rows.length){ h+='<div class="empty">ไม่มีข้อมูล</div>'; $("#dayOut").innerHTML=h; return; }
+  h+=`<div class="tblwrap"><table class="daygrid"><thead><tr><th>กระบวนการ</th><th class="n">รับเข้า<br>Box</th><th class="n">รับเข้า<br>ชิ้น</th><th class="n">ส่งออก<br>Box</th><th class="n">ส่งออก<br>ชิ้น</th><th class="n">คงค้าง<br>Box</th><th class="n">คงค้าง<br>ชิ้น</th><th class="n">รอกดรับ<br>Box</th></tr></thead><tbody>`+
+    rows.map(x=>{ T.inB+=x.inB; T.inP+=x.inPcs; T.outB+=x.outB; T.outP+=x.outPcs;
+      const f=x.first;
+      return `<tr><td><b>${esc(x.wc)}</b>${f?'<br><span class="hint">OP แรก (ไม่มียอดตั้งต้น)</span>':""}</td>
+      <td class="n num">${f?"—":x.inB}</td><td class="n num">${f?"—":fmtI(x.inPcs)}${!f&&x.inKg?`<small>${fmt(x.inKg)} kg</small>`:""}</td>
+      <td class="n num">${x.outB}</td><td class="n num">${fmtI(x.outPcs)}${x.outKg?`<small>${fmt(x.outKg)} kg</small>`:""}</td>
+      <td class="n num">${f?"—":x.balB}${!f&&x.balB?`<small>ทำอยู่ ${x.doingB} · รอส่ง ${x.waitB}</small>`:""}</td><td class="n num">${f?"—":fmtI(x.balPcs)}</td>
+      <td class="n num">${x.recvB?`<span class="chip warn">${x.recvB}</span>`:"0"}</td></tr>`; }).join("")+
+    `</tbody><tfoot><tr><td>รวม</td><td class="n num">${T.inB}</td><td class="n num">${fmtI(T.inP)}</td><td class="n num">${T.outB}</td><td class="n num">${fmtI(T.outP)}</td><td></td><td></td><td></td></tr></tfoot></table></div>
+    <p class="hint">คงค้าง = Box ที่ชั่งล่าสุดอยู่ที่กระบวนการนี้ (ทำอยู่ = รับเข้าแล้ว, รอส่ง = ส่งออกแล้วแต่กระบวนการถัดไปยังไม่กดรับ) · รอกดรับ = งานที่กระบวนการก่อนหน้าส่งมาแล้ว แต่กระบวนการนี้ยังไม่กดรับเข้า</p>`;
+  $("#dayOut").innerHTML=h;
+}
+$("#dayRefresh").onclick=loadDay; $("#dayDate").addEventListener("change",loadDay);
+setInterval(()=>{ if(!document.hidden) { loadToday(); } },5*60*1000);
+setInterval(renderAlert,60*1000);   // ให้แถบเปลี่ยนเป็นสีแดงตรงเวลา 13:15
+
 /* ---------- views ---------- */
 function showView(v){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v?"true":"false"));
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
   if(v==="all") loadAll();
   if(v==="stk") loadStock();
+  if(v==="day") loadDay();
 }
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showView(b.dataset.v));
 function setConn(ok){ $("#dot").className="dot "+(ok?"on":"off"); $("#connTxt").textContent=ok?"เชื่อมต่อ Google Sheet แล้ว":"เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต"; }
@@ -1089,6 +1179,7 @@ async function boot(){
   if(M.sheetUrl){ $("#sheetLink").href=M.sheetUrl; $("#sheetLink").hidden=false; }
   const savedOp=ls.get("opId"); if(savedOp){ $("#f-opid").value=savedOp; $("#f-opid").dispatchEvent(new Event("input")); }
   renderSteps();
+  loadToday();
 }
 boot();
 </script>
