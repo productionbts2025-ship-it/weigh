@@ -150,7 +150,7 @@ details.pd .tblwrap{border:0;border-top:1px solid var(--line);border-radius:0}
 #alertBar b{font-weight:700}
 tr.over td{background:var(--bad-soft)}
 .daygrid td.n small{display:block;color:var(--muted);font-size:11px}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg .pt{justify-content:center;min-height:46px;font-size:15px;font-weight:600;border-radius:8px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.seg .pt{justify-content:center;min-height:46px;font-size:15px;font-weight:600;border-radius:8px}
 fieldset.box{border:1px solid var(--line);border-radius:8px;padding:8px 12px 2px;margin:0 0 10px;min-width:0}
 fieldset.box legend{font-size:13px;font-weight:600;color:var(--muted);padding:0 4px}
 td.bx{white-space:normal;min-width:130px}
@@ -174,7 +174,7 @@ a{color:var(--accent)}
 <body>
 <header class="top">
   <div class="topin">
-    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v30.11</span></div>
+    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v01.12b</span></div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">กำลังโหลดข้อมูลหลัก…</span></div>
   </div>
   <nav class="tabs" role="tablist">
@@ -488,6 +488,18 @@ const SEC_NAME={PD1:"PD1",PD2:"PD2",SUP:"Supplier",PITCHTECH:"Supplier",FVI:"FVI
 function secLabel(s){ return SEC_NAME[s]||s||"-"; }
 function secMatchF(sec,f){ if(!f) return true; if(f==="SUP") return sec==="SUP"||sec==="PITCHTECH"; return sec===f; }
 function secMatch(sec){ return secMatchF(sec,mySec); }
+/* ผู้รับผิดชอบจุดชั่ง (ชีต Weigh-Owner): ใครชั่งรับเข้า / ใครชั่งส่งออก ของแต่ละ Section หรือกระบวนการ — ไม่ต้องแก้ Routing */
+// ลำดับการหา: ชื่อกระบวนการตรงตัว > ขึ้นต้นด้วย (เช่น BARREL-*) ที่ยาวที่สุด > Section > Section ตาม Routing
+function ownerOf(wc,sec,pt){
+  const O=M.owners||{}, W=String(wc||"").toUpperCase();
+  let r=O[W];
+  if(!r){ let best=""; Object.keys(O).forEach(k=>{ if(k.endsWith("*")){ const pre=k.slice(0,-1); if(W.startsWith(pre)&&pre.length>best.length) best=pre; } }); if(best) r=O[best+"*"]; }
+  if(!r) r=O[String(sec||"").toUpperCase()];
+  const v=r?(pt==="B"?r.b:r.a):""; return v||sec;
+}
+function ptMineF(wc,sec,pt,f){ return !f||secMatchF(ownerOf(wc,sec,pt),f); }
+function ptMine(wc,sec,pt){ return ptMineF(wc,sec,pt,mySec); }
+function procMineF(wc,sec,f){ return ptMineF(wc,sec,"B",f)||ptMineF(wc,sec,"A",f); }
 function isCustomLot(l){ return CUSTOM_LOT.test(String(l||"").trim()); }
 let localSteps={}, WC_SEC={};
 function customRoute(lot,doc){
@@ -632,12 +644,12 @@ function renderSteps(){
   if(custom&&mySec&&!$("#c-sec").value){ $("#c-sec").value=mySec; fillWcOptions(); }
   if(custom&&!rt.length){ el.innerHTML='<div class="empty">Lot นี้ยังไม่มีกระบวนการ — เลือก Section และกระบวนการด้านบน แล้วกด "ใช้กระบวนการนี้"</div>'; sel=null; syncTare(); syncScrap(rt,custom); ptSwitch(); updatePreview(); checkDup(); return; }
   if(!rt){ el.innerHTML='<div class="msg warn">ไม่พบ Routing ของ Model นี้ในข้อมูลหลัก ตรวจสอบรหัส Model อีกครั้ง</div>'; sel=null; updatePreview(); return; }
-  const rtShow=custom?rt:rt.filter(x=>secMatch(x[2]));
+  const rtShow=custom?rt:rt.filter(x=>procMineF(x[1],x[2],mySec));
   if(!custom&&mySec&&!rtShow.length){
-    el.innerHTML=`<div class="msg warn">Routing ของ Model ${esc(model)} ไม่มีกระบวนการของ <b>${esc(secLabel(mySec))}</b><br>ลำดับของ Model นี้: ${rt.map(x=>esc(x[1])+" ("+esc(secLabel(x[2]))+")").join(" → ")}</div>`;
+    el.innerHTML=`<div class="msg warn">Routing ของ Model ${esc(model)} ไม่มีกระบวนการของ <b>${esc(secLabel(mySec))}</b><br>ลำดับของ Model นี้: ${rt.map(x=>esc(x[1])+" ("+esc(secLabel(ownerOf(x[1],x[2],"B")))+(ownerOf(x[1],x[2],"A")!==ownerOf(x[1],x[2],"B")?" / ส่งออก "+esc(secLabel(ownerOf(x[1],x[2],"A"))):"")+")").join(" → ")}</div>`;
     sel=null; syncTare(); syncScrap(rt,custom); ptSwitch(); updatePreview(); checkDup(); return; }
-  if(sel && !rtShow.some(x=>x[0]===sel.op&&x[1]===sel.wc)) sel=null;
-  if(!sel && station){ const st=rtShow.find(x=>x[1]===station.wc); if(st) sel={op:st[0],wc:st[1],sec:st[2],pt:station.pt}; }
+  if(sel && (!rtShow.some(x=>x[0]===sel.op&&x[1]===sel.wc)||(!custom&&!ptMine(sel.wc,sel.sec,sel.pt)))) sel=null;
+  if(!sel && station){ const st=rtShow.find(x=>x[1]===station.wc); if(st&&(custom||ptMine(st[1],st[2],station.pt))) sel={op:st[0],wc:st[1],sec:st[2],pt:station.pt}; }
   suggestProd(rt);
   const k=curKey();
   const A=lotDoc?analyse(lotDoc):null;
@@ -647,11 +659,11 @@ function renderSteps(){
   let next=null;
   rt.forEach(s=>["B","A"].forEach(pt=>{ if(!next && ord({op:s[0],pt})>lastOrd && (custom||!(s[0]===rt[0][0]&&pt==="B"&&lastOrd<0))) next=s[0]+":"+pt; }));
   if(lastOrd<0) next=rt[0][0]+(custom?":B":":A");
-  if(mySec&&!custom){ next=null; rtShow.forEach(s=>["B","A"].forEach(pt=>{ const k2=s[0]+":"+pt; if(!next&&!done.has(k2)&&!(s[0]===rt[0][0]&&pt==="B")) next=k2; })); if(!next){ const ls_=rtShow[rtShow.length-1]; next=ls_[0]+":A"; } }
+  if(mySec&&!custom){ next=null; rtShow.forEach(s=>["B","A"].filter(pt=>ptMine(s[1],s[2],pt)).forEach(pt=>{ const k2=s[0]+":"+pt; if(!next&&!done.has(k2)&&!(s[0]===rt[0][0]&&pt==="B")) next=k2; })); if(!next){ const ls_=rtShow[rtShow.length-1]; next=ls_[0]+":A"; } }
   if(!sel && next){ const [nop,npt]=next.split(":"); const st=rtShow.find(x=>x[0]===nop)||(mySec?null:rt.find(x=>x[0]===nop)); if(st){ sel={op:st[0],wc:st[1],sec:st[2],pt:npt}; suggestProd(rt); } }
   if(sel && mcFor!==sel.wc){ $("#f-mc").value=mcFromWc(sel.wc); mcFor=sel.wc; }
   el.innerHTML=(mySec&&!custom?`<div class="hint" style="margin-bottom:4px">แสดงเฉพาะ ${esc(secLabel(mySec))}: ${rtShow.length} จาก ${rt.length} กระบวนการของ Model นี้</div>`:"")+rtShow.map(s=>`<div class="step"><span class="op">${esc(s[0])}</span><span class="wc">${esc(s[1])}<span class="sec">${esc(s[2])}</span></span>
-    <div class="pts">${["B","A"].map(pt=>{const kk=s[0]+":"+pt; const isSel=sel&&sel.op===s[0]&&sel.pt===pt;
+    <div class="pts">${["B","A"].filter(pt=>custom||ptMine(s[1],s[2],pt)).map(pt=>{const kk=s[0]+":"+pt; const isSel=sel&&sel.op===s[0]&&sel.pt===pt;
       return `<button type="button" class="pt ${done.has(kk)?"done":""} ${isSel?"sel":""} ${kk===next?"next":""}" data-op="${esc(s[0])}" data-pt="${pt}">${ptLabel(s[2],pt)}</button>`}).join("")}</div></div>`).join("")
     + `<div class="hint">ปุ่มขอบประจุดส้ม = จุดชั่งถัดไปที่ควรทำของ Box นี้ · ✓ = ชั่งแล้ว</div>`;
   syncTare(); syncScrap(rt,custom); ptSwitch(); prefillAvg(); avgNote(); updatePreview(); checkDup();
@@ -995,7 +1007,7 @@ function renderStock(){
     const x=get(r.wc,r.op,r.sec);
     if(r.pt==="B") add(x.doing,r); else { add(x.wait,r); if(r.next) add(get(r.next,r.nextOp,r.nextSec).inc,r); }
   });
-  const procs=[...P.values()].filter(x=>secMatchF(x.sec,secF)&&(x.inc.b||x.doing.b||x.wait.b)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
+  const procs=[...P.values()].filter(x=>procMineF(x.wc,x.sec,secF)&&(x.inc.b||x.doing.b||x.wait.b)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
   const cell=g=>g.b?`<b>${g.b}</b> Box<small>${g.est?"≈":""}${fmtI(g.p)} ชิ้น</small>`:'<span class="hint">–</span>';
   let tb=0,tp=0; procs.forEach(x=>{ tb+=x.doing.b+x.wait.b; tp+=x.doing.p+x.wait.p; });
   let h=`<div class="kpis"><div><span>งานค้างทั้งหมด${secF?" ("+esc(secLabel(secF))+")":""}</span><b>${tb} Box</b><small>≈${fmtI(tp)} ชิ้น</small></div><div><span>กระบวนการที่มีงาน</span><b>${procs.length}</b><small>ข้อมูล ณ ${nowTxt(stkAt)}</small></div></div>`;
@@ -1061,7 +1073,7 @@ function renderDay(){
   const isToday=d.date===todayISO(), secF=mySec;
   let h="";
   // 1) สรุปเข้า-ออก ต่อกระบวนการ (ไว้ด้านบน)
-  const rows=d.procs.filter(x=>(x.inB||x.outB||x.balB||x.recvB)&&secMatchF(x.sec,secF)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
+  const rows=d.procs.filter(x=>(x.inB||x.outB||x.balB||x.recvB)&&procMineF(x.wc,x.sec,secF)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
   const T={inB:0,inP:0,outB:0,outP:0,balB:0,balP:0,recvB:0};
   h+=`<h3>สรุปเข้า-ออก วันที่ ${dmy(d.date)}/${d.date.slice(0,4)}${secF?" · "+esc(secLabel(secF)):""}</h3>`;
   if(!rows.length) h+='<div class="empty">ไม่มีข้อมูล</div>';
@@ -1074,7 +1086,7 @@ function renderDay(){
     h+=`<p class="hint">OP แรก (Press) ไม่มียอดตั้งต้น จึงแสดงเฉพาะส่งออก · รับเข้า/ส่งออก = ของวันที่เลือก · คงค้าง/รอกดรับ = ณ ตอนนี้</p>`;
   }
   // 2) รายการรอกดรับเข้า
-  const groups=groupPending(d.pending.filter(p=>secMatchF(p.toSec,secF)||(!p.to&&!secF)));
+  const groups=groupPending(d.pending.filter(p=>(p.to&&ptMineF(p.to,p.toSec,"B",secF))||(!p.to&&!secF)));
   h+=`<h3 style="margin-top:18px">รายการรอกดรับเข้า <span class="hint">ณ ${nowTxt(d.asOf)}</span></h3>`;
   if(!groups.length) h+='<div class="msg ok">ไม่มีงานค้างรับเข้า</div>';
   groups.forEach(g=>{
@@ -1178,7 +1190,7 @@ let tareFor=null;
 // ปุ่มเลือก รับเข้า / ส่งออก ในหัวข้อ 4 (ตรงกับจุดชั่งที่เลือกในข้อ 2)
 function ptSwitch(){
   const el=$("#ptSwitch"); if(!sel){ el.innerHTML='<div class="hint">เลือกจุดชั่งในข้อ 2 ก่อน</div>'; return; }
-  el.innerHTML=`<div class="hint" style="margin-bottom:4px">กำลังชั่งที่ <b>${esc(sel.wc)}</b></div><div class="seg">`+["B","A"].map(pt=>`<button type="button" class="pt ${sel.pt===pt?"sel":""}" data-op="${esc(sel.op)}" data-pt="${pt}">${ptLabel(sel.sec,pt)}</button>`).join("")+`</div>`;
+  el.innerHTML=`<div class="hint" style="margin-bottom:4px">กำลังชั่งที่ <b>${esc(sel.wc)}</b></div><div class="seg">`+["B","A"].filter(pt=>isCustomLot($("#f-lot").value)||ptMine(sel.wc,sel.sec,pt)).map(pt=>`<button type="button" class="pt ${sel.pt===pt?"sel":""}" data-op="${esc(sel.op)}" data-pt="${pt}">${ptLabel(sel.sec,pt)}</button>`).join("")+`</div>`;
 }
 // Scrap: แสดงที่ Press ส่งออก (จุดแรกของ Routing หรือกระบวนการที่ชื่อขึ้นต้น PRESS)
 function syncScrap(rt,custom){
