@@ -62,6 +62,7 @@ html,body{overflow-x:hidden}
 .card h3{margin:0 0 8px;font-size:15px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media (max-width:520px){.row3{grid-template-columns:1fr 1fr}}
 .fld{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;min-width:0}
 .fld label{font-size:13px;color:var(--muted);font-weight:600}
 input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:46px;width:100%}
@@ -143,6 +144,9 @@ details.pd summary::-webkit-details-marker{display:none}
 .sts .st.w{background:var(--warn-soft)} .sts .st.w b{color:var(--warn)}
 .sts .st.t{background:var(--accent-soft)}
 details.pd[open] summary{border-bottom:1px solid var(--line)}
+.badcard{border:1px solid var(--bad);border-left:5px solid var(--bad);border-radius:8px;padding:8px 12px;margin-top:8px;display:grid;gap:2px;font-size:14px}
+.bc-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.bc-top b{margin-left:auto;font-size:18px}
+.pd.day.isbad{border-color:var(--bad)}
 .pd.day{border:1px solid var(--line);border-radius:8px;margin-top:8px;padding:10px 12px}
 details.pd .tblwrap{border:0;border-top:1px solid var(--line);border-radius:0}
 #alertBar{position:sticky;top:0;z-index:4;padding:10px 16px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--line)}
@@ -174,7 +178,7 @@ a{color:var(--accent)}
 <body>
 <header class="top">
   <div class="topin">
-    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v01.12b</span></div>
+    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v08.12</span></div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">กำลังโหลดข้อมูลหลัก…</span></div>
   </div>
   <nav class="tabs" role="tablist">
@@ -183,6 +187,7 @@ a{color:var(--accent)}
     <button role="tab" id="t-all" aria-selected="false" data-v="all">Lot ล่าสุด</button>
     <button role="tab" id="t-stk" aria-selected="false" data-v="stk">สรุป Stock</button>
     <button role="tab" id="t-day" aria-selected="false" data-v="day">สรุปประจำวัน</button>
+    <button role="tab" id="t-cfg" aria-selected="false" data-v="cfg">ตั้งค่า</button>
   </nav>
 </header>
 <div id="alertBar" hidden></div>
@@ -386,6 +391,28 @@ a{color:var(--accent)}
     <div id="dayOut"><div class="empty">กำลังโหลด…</div></div>
   </div>
 </section>
+<section class="view" id="v-cfg">
+  <div class="card" style="max-width:720px">
+    <h2>ตั้งค่าเกณฑ์และเวลา</h2>
+    <p class="hint" id="cfgNote" style="margin-top:-6px">สำหรับหัวหน้า / ผู้ดูแลระบบ · บันทึกแล้วมีผลกับทุกเครื่องหลังรีเฟรช</p>
+    <div class="row3">
+      <div class="fld"><label for="c-tol">Diff มาตรฐาน (±%)</label><input id="c-tol" class="num" inputmode="decimal"></div>
+      <div class="fld"><label for="c-check">เวลาตรวจรับ</label><input id="c-check" type="time"></div>
+      <div class="fld"><label for="c-alert">เวลาแจ้งเตือน</label><input id="c-alert" type="time"></div>
+    </div>
+    <p class="hint">Diff มาตรฐาน = ใช้กับทุก Model ที่ไม่ได้กำหนดค่าเฉพาะด้านล่าง น้ำหนักที่ต่างจากจุดชั่งก่อนหน้าเกินค่านี้จะขึ้นแจ้ง "ผิดปกติ"</p>
+    <h3 style="margin-top:16px">ค่าเฉพาะของแต่ละ Model</h3>
+    <div class="inline" style="margin-bottom:8px">
+      <input id="c-add-model" list="dl-model" placeholder="พิมพ์หรือเลือก Model เพื่อเพิ่ม" aria-label="เพิ่ม Model">
+      <button class="btn" id="c-add-btn" type="button">เพิ่ม</button>
+    </div>
+    <input id="c-find" placeholder="ค้นหา Model ในตาราง" aria-label="ค้นหา Model" style="margin-bottom:8px">
+    <div class="tblwrap"><table><thead><tr><th>Model</th><th class="n">STD/Box (ชิ้น)</th><th class="n">Diff (±%)</th></tr></thead><tbody id="c-rows"></tbody></table></div>
+    <p class="hint">ช่อง Diff ว่าง = ใช้ค่ามาตรฐาน · STD/Box ว่าง = ให้พนักงานใส่จำนวนเอง</p>
+    <button class="btn pri wide" id="c-save" type="button" style="margin-top:8px">บันทึกการตั้งค่า</button>
+    <div id="c-msg"></div>
+  </div>
+</section>
 <section class="view" id="v-stk">
   <div class="card">
     <div class="toolbar">
@@ -449,7 +476,7 @@ const IN_GAS = typeof google!=="undefined" && google.script && google.script.run
 function rpcRaw(action,p){
   if(IN_GAS) return new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej).rpc(action,p));
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) return Promise.reject(new Error("ยังไม่ได้ใส่ API_URL ในไฟล์ index.html"));
-  const write=(action==="saveRecord"||action==="voidRecord");
+  const write=(action==="saveRecord"||action==="voidRecord"||action==="saveConfig");
   const req = write
     ? fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,...p})})
     : fetch(API_URL+"?"+new URLSearchParams({action,...p}).toString());
@@ -466,6 +493,7 @@ const api=(fn,...a)=>{
   if(fn==="saveRecord") return rpc(fn,{data:a[0]});
   if(fn==="voidRecord") return rpc(fn,{id:a[0],reason:a[1]});
   if(fn==="getDaily") return rpc(fn,{date:a[0]||""});
+  if(fn==="saveConfig") return rpc(fn,{data:a[0],admin:a[1]||""});
   return rpc(fn);
 };
 let memKey="";
@@ -1050,10 +1078,13 @@ function renderAlert(){
   const bar=$("#alertBar"); if(!todayData){ bar.hidden=true; return; }
   const groups=groupPending(todayData.pending), over=groups.filter(g=>g.over);
   const mine=station?groups.find(g=>g.to===station.wc):null;
-  if(over.length){
-    bar.className="bad"; bar.hidden=false;
-    bar.innerHTML=`⚠ เลย ${esc(alertT())} แล้ว ยังไม่กดรับเข้า: `+over.map(g=>`<b>${esc(g.to)}</b> ${g.over} Box`).join(" · ")+(mine&&mine.over?`<br>สถานีของคุณ (${esc(mine.to)}) มีงานรอรับ ${mine.over} Box`:"")+" — แตะเพื่อดู";
-  } else if(groups.length){
+  const bad=(todayData.bad||[]).filter(b=>ptMineF(b.wc,b.sec,b.pt,mySec));
+  const badTxt=bad.length?`⚠ น้ำหนักผิดปกติวันนี้ <b>${bad.length}</b> รายการ (${[...new Set(bad.map(b=>b.wc))].map(esc).join(", ")})`:"";
+  const parts=[];
+  if(over.length) parts.push(`⚠ เลย ${esc(alertT())} แล้ว ยังไม่กดรับเข้า: `+over.map(g=>`<b>${esc(g.to)}</b> ${g.over} Box`).join(" · ")+(mine&&mine.over?` · สถานีของคุณ (${esc(mine.to)}) ${mine.over} Box`:""));
+  if(badTxt) parts.push(badTxt);
+  if(parts.length){ bar.className="bad"; bar.hidden=false; bar.innerHTML=parts.join("<br>")+" — แตะเพื่อดู"; }
+  else if(groups.length){
     const n=groups.reduce((t,g)=>t+g.items.length,0);
     bar.className="warn"; bar.hidden=false;
     bar.innerHTML=`งานรอกดรับเข้า ${n} Box`+(mine?` (สถานีของคุณ ${esc(mine.to)} ${mine.items.length} Box)`:"")+` · ตรวจรับเวลา ${esc(checkT())} ภายใน ${esc(alertT())} — แตะเพื่อดู`;
@@ -1072,6 +1103,14 @@ function renderDay(){
   const d=dayData; if(!d){ return; }
   const isToday=d.date===todayISO(), secF=mySec;
   let h="";
+  // 0) แจ้งเตือนน้ำหนักผิดปกติ
+  const bad=(d.bad||[]).filter(b=>ptMineF(b.wc,b.sec,b.pt,secF)).sort((a,b)=>b.ts-a.ts);
+  if(bad.length){
+    h+=`<div class="msg bad" style="margin-top:0"><b>⚠ น้ำหนักผิดปกติ ${bad.length} รายการ</b> ในวันที่ ${dmy(d.date)} — ตรวจนับและแจ้งหัวหน้า</div>`+bad.map(b=>`<div class="badcard"><div class="bc-top"><button class="btn sm" type="button" data-open="${esc(b.lot)}">${esc(b.lot)}</button><span>Box ${boxLbl(b)}</span><b class="num down">${sgn(b.dPct,2)}%</b></div>
+      <div><b>${esc(b.wc)}</b> ${esc(ptShort(b.sec,b.pt))} <span class="hint">เทียบกับ ${esc(b.prevWc)} ${esc(ptShort("",b.prevPt))}</span></div>
+      <div class="hint">น้ำหนัก ${fmt(b.prevKg)} → <b class="num">${fmt(b.kg)}</b> kg (${sgn(b.dKg)} kg${b.dPcs!=null?` · ${b.dPcs>0?"+":""}${fmtI(b.dPcs)} ชิ้น`:""}) · เกณฑ์ ±${b.tol}%</div>
+      <div class="hint">ผู้ชั่ง ${esc(b.opId||"-")}${OPS[b.opId]?" "+esc(OPS[b.opId][1]):""} · ${nowTxt(b.ts)}${b.note?" · "+esc(b.note):""}</div></div>`).join("")+`<div style="margin-bottom:14px"></div>`;
+  } else if(d.procs.length) h+=`<div class="msg ok" style="margin-top:0">✓ ไม่มีน้ำหนักผิดปกติในวันที่ ${dmy(d.date)}</div>`;
   // 1) สรุปเข้า-ออก ต่อกระบวนการ (ไว้ด้านบน)
   const rows=d.procs.filter(x=>(x.inB||x.outB||x.balB||x.recvB)&&procMineF(x.wc,x.sec,secF)).sort((a,b)=>a.op-b.op||a.wc.localeCompare(b.wc));
   const T={inB:0,inP:0,outB:0,outP:0,balB:0,balP:0,recvB:0};
@@ -1082,7 +1121,7 @@ function renderDay(){
     rows.forEach(x=>{ const f=x.first; T.inB+=f?0:x.inB; T.inP+=f?0:x.inPcs; T.outB+=x.outB; T.outP+=x.outPcs; if(!f){T.balB+=x.balB;T.balP+=x.balPcs;} T.recvB+=x.recvB; });
     h+=`<div class="pd day"><div class="pdh"><b>รวมทุกกระบวนการ</b><span class="hint">Box</span></div><div class="sts">${st("รับเข้า",T.inB,T.inP,"")}${st("ส่งออก",T.outB,T.outP,"")}${st("คงค้าง",T.balB,T.balP,"t")}${st("รอกดรับ",T.recvB,null,"w")}</div></div>`;
     rows.forEach(x=>{ const f=x.first;
-      h+=`<div class="pd day"><div class="pdh"><b>${esc(x.wc)}</b><span class="hint">${esc(secLabel(x.sec))}${f?" · OP แรก":""}</span></div><div class="sts">${st("รับเข้า",x.inB,x.inPcs,"",f)}${st("ส่งออก",x.outB,x.outPcs,"")}${st("คงค้าง",x.balB,x.balPcs,"t",f)}${st("รอกดรับ",x.recvB,null,"w")}</div>${!f&&x.balB?`<div class="hint" style="margin-top:4px">คงค้าง: ทำอยู่ ${x.doingB} · ส่งออกแล้วรอกระบวนการถัดไปรับ ${x.waitB} Box</div>`:""}</div>`; });
+      h+=`<div class="pd day ${x.badN?"isbad":""}"><div class="pdh"><b>${esc(x.wc)}</b><span class="hint">${x.badN?`<span class="chip bad">ผิดปกติ ${x.badN}</span> `:""}${esc(secLabel(x.sec))}${f?" · OP แรก":""}</span></div><div class="sts">${st("รับเข้า",x.inB,x.inPcs,"",f)}${st("ส่งออก",x.outB,x.outPcs,"")}${st("คงค้าง",x.balB,x.balPcs,"t",f)}${st("รอกดรับ",x.recvB,null,"w")}</div>${!f&&x.balB?`<div class="hint" style="margin-top:4px">คงค้าง: ทำอยู่ ${x.doingB} · ส่งออกแล้วรอกระบวนการถัดไปรับ ${x.waitB} Box</div>`:""}</div>`; });
     h+=`<p class="hint">OP แรก (Press) ไม่มียอดตั้งต้น จึงแสดงเฉพาะส่งออก · รับเข้า/ส่งออก = ของวันที่เลือก · คงค้าง/รอกดรับ = ณ ตอนนี้</p>`;
   }
   // 2) รายการรอกดรับเข้า
@@ -1100,6 +1139,48 @@ $("#dayRefresh").onclick=loadDay; $("#dayDate").addEventListener("change",loadDa
 setInterval(()=>{ if(!document.hidden) { loadToday(); } },5*60*1000);
 setInterval(renderAlert,60*1000);   // ให้แถบเปลี่ยนเป็นสีแดงตรงเวลา 13:15
 
+/* ---------- หน้าตั้งค่า ---------- */
+let cfg=null, cfgEdits={};
+async function loadCfg(){
+  $("#c-rows").innerHTML='<tr><td colspan="3" class="hint">กำลังโหลด…</td></tr>';
+  try{ cfg=await api("getConfig"); cfgEdits={}; fillCfg(); }
+  catch(e){ $("#c-msg").innerHTML='<div class="msg bad">อ่านการตั้งค่าไม่ได้: '+esc(errTxt(e))+'</div>'; }
+}
+function fillCfg(){
+  $("#c-tol").value=cfg.tolPct; $("#c-check").value=cfg.checkTime; $("#c-alert").value=cfg.alertTime;
+  $("#cfgNote").innerHTML=cfg.adminSet?"ต้องใส่<b>รหัสผู้ดูแล</b>ตอนบันทึก · มีผลกับทุกเครื่องหลังรีเฟรช":"ยังไม่ได้ตั้งรหัสผู้ดูแล (Settings!B9) ทุกคนที่เปิดแอปแก้ค่าได้ · แนะนำให้ตั้งรหัส";
+  renderCfgRows();
+}
+function renderCfgRows(){
+  const q=$("#c-find").value.trim().toUpperCase();
+  const rows=cfg.models.filter(m=>!q||m.model.includes(q));
+  $("#c-rows").innerHTML=rows.length?rows.map(m=>`<tr><td><b>${esc(m.model)}</b></td><td class="n"><input class="num" style="min-height:38px;text-align:right" inputmode="numeric" data-m="${esc(m.model)}" data-f="std" value="${esc(m.std)}"></td><td class="n"><input class="num" style="min-height:38px;text-align:right;max-width:110px" inputmode="decimal" data-m="${esc(m.model)}" data-f="tol" value="${esc(m.tol)}" placeholder="${esc(cfg.tolPct)}"></td></tr>`).join(""):'<tr><td colspan="3" class="hint">ยังไม่มี Model ในตาราง เพิ่มจากช่องด้านบน</td></tr>';
+}
+$("#c-rows").addEventListener("input",e=>{ const t=e.target; if(!t.dataset.m) return; const m=cfg.models.find(x=>x.model===t.dataset.m); m[t.dataset.f]=t.value; cfgEdits[m.model]=m; });
+$("#c-find").addEventListener("input",renderCfgRows);
+$("#c-add-btn").onclick=()=>{ const m=$("#c-add-model").value.trim().toUpperCase(); if(!m||!cfg) return;
+  if(!cfg.models.some(x=>x.model===m)){ const x={model:m,std:stdOf(m)||"",tol:""}; cfg.models.unshift(x); cfgEdits[m]=x; }
+  $("#c-add-model").value=""; $("#c-find").value=m; renderCfgRows(); const inp=document.querySelector(`#c-rows input[data-f="tol"]`); if(inp) inp.focus(); };
+$("#c-save").onclick=async()=>{
+  const msg=$("#c-msg"); msg.innerHTML="";
+  const tol=parseFloat($("#c-tol").value);
+  if(!(tol>0)){ msg.innerHTML='<div class="msg bad">ใส่ Diff มาตรฐานเป็นตัวเลขมากกว่า 0</div>'; return; }
+  let admin=ls.get("adminKey")||"";
+  if(cfg&&cfg.adminSet&&!admin){ admin=await askText("ใส่รหัสผู้ดูแล"); if(admin==null) return; }
+  const btn=$("#c-save"); btn.disabled=true; btn.textContent="กำลังบันทึก…";
+  try{
+    cfg=await api("saveConfig",{tolPct:tol,checkTime:$("#c-check").value,alertTime:$("#c-alert").value,models:Object.values(cfgEdits)},admin);
+    if(admin) ls.set("adminKey",admin);
+    cfgEdits={}; fillCfg();
+    M.tolPct=cfg.tolPct; tolPct=cfg.tolPct; M.checkTime=cfg.checkTime; M.alertTime=cfg.alertTime;
+    M.std={}; M.tolM={}; cfg.models.forEach(m=>{ if(m.std>0) M.std[m.model]=m.std; if(m.tol>0) M.tolM[m.model]=m.tol; });
+    msg.innerHTML='<div class="msg ok">บันทึกการตั้งค่าแล้ว · เครื่องอื่นจะใช้ค่าใหม่หลังรีเฟรช</div>'; renderAlert();
+  }catch(e){ const m=errTxt(e); if(m.indexOf("รหัสผู้ดูแล")>=0) ls.set("adminKey",""); msg.innerHTML='<div class="msg bad">บันทึกไม่สำเร็จ: '+esc(m)+'</div>'; }
+  btn.disabled=false; btn.textContent="บันทึกการตั้งค่า";
+};
+function askText(title){ return new Promise(res=>{ $("#kTitle").textContent=title; $("#kInput").value=""; $("#keyModal").classList.add("on"); setTimeout(()=>$("#kInput").focus(),50);
+  const ok=$("#kSave"), old=ok.onclick; ok.onclick=()=>{ $("#keyModal").classList.remove("on"); ok.onclick=old; $("#kTitle").textContent="ใส่รหัสเข้าใช้งาน"; res($("#kInput").value.trim()); }; }); }
+
 /* ---------- views ---------- */
 function showView(v){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v?"true":"false"));
@@ -1107,6 +1188,7 @@ function showView(v){
   if(v==="all") loadAll();
   if(v==="stk") loadStock();
   if(v==="day") loadDay();
+  if(v==="cfg") loadCfg();
 }
 document.querySelectorAll("nav.tabs button").forEach(b=>b.onclick=()=>showView(b.dataset.v));
 function setConn(ok){ $("#dot").className="dot "+(ok?"on":"off"); $("#connTxt").textContent=ok?"เชื่อมต่อ Google Sheet แล้ว":"เชื่อมต่อไม่ได้ ตรวจสอบอินเทอร์เน็ต"; }
