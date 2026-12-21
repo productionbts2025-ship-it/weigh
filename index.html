@@ -180,7 +180,7 @@ a{color:var(--accent)}
 <body>
 <header class="top">
   <div class="topin">
-    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v08.12b</span></div>
+    <div class="brand"><i aria-hidden="true"></i>บันทึกชั่งน้ำหนักชิ้นงาน <span class="hint" style="font-weight:500">v08.14</span></div>
     <div class="conn"><span class="dot" id="dot"></span><span id="connTxt">กำลังโหลดข้อมูลหลัก…</span></div>
   </div>
   <nav class="tabs" role="tablist">
@@ -598,6 +598,43 @@ function lotStock(A){
   return [...g.values()].sort((a,b)=>ord(a)-ord(b));
 }
 
+/* ---------- Balance ต่อกระบวนการของ Lot ---------- */
+function flowHtml(A,doc,rt){
+  const mtol=tolOfModel(doc.model);
+  const pcsOf=r=>r.qty?r.qty:((A.calc[r.id]||{}).est?Math.round(A.calc[r.id].est):0);
+  const grp=(op,pt)=>{ const m={}; A.boxes.forEach(b=>{ const rs=A.byBox[b].filter(r=>r.op===op&&r.pt===pt); if(rs.length) m[b]=rs[rs.length-1]; }); return m; };
+  const sum=m=>{ let n=0,kg=0,pcs=0,est=false; Object.values(m).forEach(r=>{ n++; kg+=r.kg; pcs+=pcsOf(r); if(!r.qty) est=true; }); return {n,kg,pcs,est}; };
+  const cell=m=>{ const t=sum(m); return t.n?`<b>${t.n}</b> Box<br><span class="num">${t.est?"≈":""}${fmtI(t.pcs)}</span> ชิ้น<br><span class="hint num">${fmt(t.kg)} kg</span>`:'<span class="hint">—</span>'; };
+  const cmp=(cur,prev)=>{ const both=Object.keys(cur).filter(b=>prev[b]); if(!both.length) return {html:'<span class="hint">—</span>',bad:false};
+    const sc=both.reduce((t,b)=>t+cur[b].kg,0), sp=both.reduce((t,b)=>t+prev[b].kg,0), dp=both.reduce((t,b)=>t+pcsOf(cur[b])-pcsOf(prev[b]),0);
+    const d=sc-sp, p=sp>0?d/sp*100:0, bad=Math.abs(p)>mtol+1e-9;
+    return {bad,html:`<span class="${bad?"down":"up"}">${sgn(d)} kg (${sgn(p,2)}%)<br>${dp>0?"+":""}${fmtI(dp)} ชิ้น</span><br><span class="hint">เทียบ ${both.length} Box</span>`}; };
+  const ops=[]; A.cpList.forEach(cp=>{ if(A.live.some(r=>r.op===cp.op&&r.pt===cp.pt)&&!ops.some(o=>o.op===cp.op)) ops.push({op:cp.op,wc:cp.wc,sec:cp.sec}); });
+  const G=ops.map(o=>({...o,B:grp(o.op,"B"),A:grp(o.op,"A")}));
+  let rowsH="", prevOut=null;
+  G.forEach((g,i)=>{
+    const inT=g.B, outT=g.A;
+    const working=Object.keys(inT).filter(b=>!outT[b]);
+    const nxt=G[i+1], waiting=nxt?Object.keys(outT).filter(b=>!nxt.B[b]&&!nxt.A[b]):[];
+    const c1=prevOut?cmp(inT,prevOut):{html:'<span class="hint">—</span>',bad:false};
+    const c2=cmp(outT,inT);
+    const sup=g.sec==="SUP", lb=sup?["ส่งไป","รับคืน"]:["รับเข้า","ส่งออก"];
+    const wk=working.length?`<b>${working.length}</b> Box<br><span class="hint">${working.map(b=>esc(A.info[b].box)).join(", ")}</span>`:'<span class="hint">0</span>';
+    const wt=waiting.length?`<span class="chip warn">รอ${esc(nxt.wc)}รับ ${waiting.length} Box</span><br><span class="hint">${waiting.map(b=>esc(A.info[b].box)).join(", ")}</span>`:'<span class="hint">—</span>';
+    rowsH+=`<tr class="${c1.bad||c2.bad?"over":""}"><td><b>${esc(g.wc)}</b><br><span class="hint">${lb[0]} / ${lb[1]}</span></td><td class="n">${cell(inT)}</td><td class="n">${cell(outT)}</td><td>${wk}</td><td>${wt}</td><td class="n">${c1.html}</td><td class="n">${c2.html}</td></tr>`;
+    prevOut=Object.keys(outT).length?outT:(Object.keys(inT).length?inT:prevOut);
+  });
+  // ตำแหน่งปัจจุบัน: นับแต่ละ Box ครั้งเดียว ที่จุดล่าสุด
+  const lastOf=A.boxes.map(k=>{ const l=A.byBox[k]; return l[l.length-1]; });
+  const curP=lastOf.reduce((t,r)=>t+pcsOf(r),0), curK=lastOf.reduce((t,r)=>t+r.kg,0);
+  const first=G.length?(Object.keys(G[0].A).length?G[0].A:G[0].B):{}, f=sum(first);
+  const gap=f.pcs-curP, st=lotStock(A);
+  const where=st.map(s=>{ const ss=stockStatus(s.sec,s.pt,s.op,rt,s.done); return `<span class="chip ${ss.c}" style="margin:2px 4px 2px 0">${esc(s.wc)} · ${esc(ss.t)} · ${s.boxes.length} Box</span>`; }).join("");
+  return `<h3>Balance ต่อกระบวนการของ Lot นี้</h3><div class="tblwrap" style="margin-bottom:8px"><table><thead><tr><th>กระบวนการ</th><th class="n">รับเข้า<br><span class="hint">(ชั่งก่อนทำ)</span></th><th class="n">ส่งออก<br><span class="hint">(ชั่งหลังทำ)</span></th><th>กำลังทำอยู่<br><span class="hint">รับแล้วยังไม่ส่งออก</span></th><th>ส่งแล้ว รอรับ</th><th class="n">ต่างจากส่งออกกระบวนการก่อน</th><th class="n">ต่างในกระบวนการ<br><span class="hint">(ส่งออก − รับเข้า)</span></th></tr></thead><tbody>${rowsH}</tbody></table></div>
+  <div class="msg ${Math.abs(gap)>0?"warn":"ok"}" style="margin-top:0"><b>เทียบกับยอดผลิต</b> ${f.n?`(${esc(G[0].wc)} ${Object.keys(G[0].A).length?"ส่งออก":"รับเข้า"}): <b class="num">${f.est?"≈":""}${fmtI(f.pcs)}</b> ชิ้น · ตำแหน่งปัจจุบันรวม (นับแต่ละ Box ครั้งเดียว): <b class="num">${fmtI(curP)}</b> ชิ้น / ${fmt(curK)} kg · ${gap===0?"ครบตามยอดผลิต":(gap>0?"ขาด ":"เกิน ")+"<b class=\"num\">"+fmtI(Math.abs(gap))+"</b> ชิ้น"}`:"—"}</div>
+  <div style="margin-bottom:14px"><span class="hint">ตอนนี้งานอยู่ที่: </span>${where}</div>`;
+}
+
 function renderLot(doc, target){
   if(!doc){ target.innerHTML='<div class="empty">ยังไม่มีการชั่งของ Lot นี้ — การบันทึกครั้งแรกจะสร้าง Lot ให้อัตโนมัติ</div>'; return; }
   const A=analyse(doc);
@@ -610,12 +647,8 @@ function renderLot(doc, target){
     <span class="hint">อัปเดต ${doc.updatedAt?nowTxt(doc.updatedAt):"-"} · Diff ที่ยอมรับ ${tolOfModel(doc.model)}%</span></div>`;
   if(rt) h+=`<div class="flow">${rt.map(s=>`<span class="f">${esc(s[1])}</span>`).join("→")}</div>`;
   if(!A.live.length){ target.innerHTML=h+'<div class="empty">ยังไม่มีการชั่ง</div>'; return; }
-  // stock balance of this lot
-  const st=lotStock(A); let tb=0,tk=0,tp=0,te=false;
-  h+=`<h3>Stock Balance ของ Lot นี้ (ตอนนี้งานอยู่ที่ไหน)</h3><div class="tblwrap" style="margin-bottom:14px"><table><thead><tr><th>กระบวนการ</th><th>สถานะ</th><th>Box (วันผลิต)</th><th class="n">kg</th><th class="n">ชิ้น</th></tr></thead><tbody>`;
-  st.forEach(s=>{ const ss=stockStatus(s.sec,s.pt,s.op,rt,s.done); tb+=s.boxes.length; tk+=s.kg; tp+=s.pcs; te=te||s.est;
-    h+=`<tr><td><b>${esc(s.wc)}</b></td><td><span class="chip ${ss.c}">${esc(ss.t)}</span></td><td class="bx">${s.boxes.map(boxLbl).join(", ")}</td><td class="n num">${fmt(s.kg)}</td><td class="n num">${s.est?"≈":""}${fmtI(s.pcs)}</td></tr>`; });
-  h+=`</tbody><tfoot><tr><td>รวม</td><td></td><td>${tb} Box</td><td class="n num">${fmt(tk)}</td><td class="n num">${te?"≈":""}${fmtI(tp)}</td></tr></tfoot></table></div>`;
+  // ---- Balance ต่อกระบวนการ: รับเข้า / ส่งออก / คงค้าง / ต่างจากจุดก่อน (ไม่รวมข้ามกระบวนการ) ----
+  h+=flowHtml(A,doc,rt);
   // matrix
   h+="<!--LOTALERT-->";
   h+=`<h3>ตารางเทียบน้ำหนัก (kg) และจำนวนชิ้น ต่อ Box</h3><p class="hint" style="margin:-4px 0 8px">≈ = จำนวนชิ้นประมาณจากน้ำหนัก (เมื่อไม่ได้ใส่จำนวน) · (dd/mm) = วันที่ผลิตตามป้าย</p><div class="tblwrap"><table class="mx"><thead><tr><th>Box</th>${used.map(cp=>`<th class="cp">${esc(cp.wc)}<br><span style="font-weight:500">${ptShort(cp.sec,cp.pt)}</span></th>`).join("")}</tr></thead><tbody>`;
